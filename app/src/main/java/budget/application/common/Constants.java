@@ -59,6 +59,8 @@ public class Constants {
           ENV_DB_PASSWORD_SANDBOX,
           ENV_DB_SCHEMA_SANDBOX);
 
+  public static final String HEADER_X_AUTH_APPID = "x-auth-appid";
+
   public static final String THIS_APP_NAME = "petssvc";
   public static final String ENV_PORT_DEFAULT = "7201";
   public static final String ENV_TIME_ZONE_DEFAULT = "America/Denver";
