@@ -80,7 +80,7 @@ public class ServerLogging extends ChannelDuplexHandler {
         log.info(
             "Response OUT",
             // keyValue("requestId", requestId),
-            keyValue("status", responseStatus),
+            keyValue("status", responseStatus.code()),
             keyValue("contentLength", responseContentLength),
             keyValue("heap", getHeapMetrics()));
       }
