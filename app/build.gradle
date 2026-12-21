@@ -177,7 +177,11 @@ flyway {
 run {
     doFirst {
         yamlProperties.each { key, value ->
-            environment key, value
+            if (key == 'SPRING_PROFILES_ACTIVE') {
+                environment key, 'sandbox'
+            } else {
+                environment key, value
+            }
         }
     }
 }
