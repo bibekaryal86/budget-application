@@ -2,6 +2,7 @@ package budget.application.server.core;
 
 import budget.application.server.handlers.AccountHandler;
 import budget.application.server.handlers.AppTestsHandler;
+import budget.application.server.handlers.AuthProxyHandler;
 import budget.application.server.handlers.BudgetHandler;
 import budget.application.server.handlers.CategoryHandler;
 import budget.application.server.handlers.CategoryTypeHandler;
@@ -18,6 +19,7 @@ public class ServerRouter extends SimpleChannelInboundHandler<FullHttpRequest> {
   private static final Logger log = LoggerFactory.getLogger(ServerRouter.class);
 
   private final AppTestsHandler appTestsHandler;
+  private final AuthProxyHandler authProxyHandler;
   private final AccountHandler accountHandler;
   private final BudgetHandler budgetHandler;
   private final CategoryTypeHandler categoryTypeHandler;
@@ -27,6 +29,7 @@ public class ServerRouter extends SimpleChannelInboundHandler<FullHttpRequest> {
 
   public ServerRouter(ServerContext serverContext) {
     this.appTestsHandler = serverContext.getAppTestsHandler();
+    this.authProxyHandler = serverContext.getAuthProxyHandler();
     this.accountHandler = serverContext.getAccountHandler();
     this.budgetHandler = serverContext.getBudgetHandler();
     this.categoryTypeHandler = serverContext.getCategoryTypeHandler();
@@ -80,6 +83,12 @@ public class ServerRouter extends SimpleChannelInboundHandler<FullHttpRequest> {
     if (path.startsWith(ApiPaths.TRANSACTIONS_V1)) {
       log.info("Routing to TransactionHandler: [{}]", path);
       transactionHandler.channelRead(channelHandlerContext, fullHttpRequest.retain());
+      return;
+    }
+
+    if (path.startsWith(ApiPaths.AUTH_PROXY)) {
+      log.info("Routing to AuthProxyHandler: [{}]", path);
+      authProxyHandler.channelRead(channelHandlerContext, fullHttpRequest.retain());
       return;
     }
 

@@ -17,11 +17,13 @@ import budget.application.scheduler.ScheduleManager;
 import budget.application.server.core.ServerContext;
 import budget.application.server.handlers.AccountHandler;
 import budget.application.server.handlers.AppTestsHandler;
+import budget.application.server.handlers.AuthProxyHandler;
 import budget.application.server.handlers.BudgetHandler;
 import budget.application.server.handlers.CategoryHandler;
 import budget.application.server.handlers.CategoryTypeHandler;
 import budget.application.server.handlers.InsightsHandler;
 import budget.application.server.handlers.TransactionHandler;
+import budget.application.server.util.ProxyClient;
 import budget.application.service.domain.AccountBalancesService;
 import budget.application.service.domain.AccountService;
 import budget.application.service.domain.BudgetService;
@@ -41,6 +43,11 @@ public final class AppContext {
   private final ServerContext serverContext;
 
   public AppContext(DataSource dataSource, Email email) throws SQLException {
+    this(dataSource, email, new ProxyClient());
+  }
+
+  public AppContext(DataSource dataSource, Email email, ProxyClient proxyClient)
+      throws SQLException {
     CategoryTypeCache categoryTypeCache = new CategoryTypeCache();
     CategoryCache categoryCache = new CategoryCache();
 
@@ -94,10 +101,12 @@ public final class AppContext {
     scheduleManager = new ScheduleManager(dataSource, transactionService, accountBalancesService);
 
     AppTestsHandler appTestsHandler = new AppTestsHandler(scheduleManager);
+    AuthProxyHandler authProxyHandler = new AuthProxyHandler(proxyClient);
 
     serverContext =
         new ServerContext(
             appTestsHandler,
+            authProxyHandler,
             accountHandler,
             budgetHandler,
             categoryTypeHandler,

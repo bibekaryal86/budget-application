@@ -2,6 +2,7 @@ package budget.application;
 
 import budget.application.common.Constants;
 import budget.application.server.core.ServerNetty;
+import budget.application.server.util.ProxyClient;
 import io.github.bibekaryal86.shdsvc.Email;
 import java.net.URI;
 import java.net.http.HttpClient;
@@ -14,6 +15,7 @@ import javax.sql.DataSource;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.mockito.Mock;
+import org.mockito.Mockito;
 
 public abstract class IntegrationBaseTest {
 
@@ -24,6 +26,7 @@ public abstract class IntegrationBaseTest {
   protected static DataSource testDataSource;
   protected static TestDataHelper testDataHelper;
   protected static AppContext testAppContext;
+  protected static ProxyClient testProxyClient;
 
   @Mock protected static Email testEmail;
 
@@ -35,7 +38,8 @@ public abstract class IntegrationBaseTest {
     testDataSource = TestDataSource.getDataSource();
     testDataHelper = new TestDataHelper(testDataSource);
 
-    testAppContext = new AppContext(testDataSource, testEmail);
+    testProxyClient = Mockito.mock(ProxyClient.class);
+    testAppContext = new AppContext(testDataSource, testEmail, testProxyClient);
     server = new ServerNetty(testAppContext.getServerContext());
     server.start();
     port = server.getBoundPort();
@@ -56,6 +60,8 @@ public abstract class IntegrationBaseTest {
         });
     System.setProperty(Constants.SPRING_PROFILES_ACTIVE, Constants.TESTING_ENV);
     System.setProperty(Constants.ENV_SERVER_PORT, Constants.ENV_PORT_DEFAULT);
+    System.setProperty(Constants.ENV_PROXY_HEADERS, "authorization,x-auth-csrf");
+    System.setProperty(Constants.ENV_AUTH_PROXY_URL, "https://auth.example.com");
   }
 
   private final String basicAuthCredentialsForTest =
@@ -71,6 +77,17 @@ public abstract class IntegrationBaseTest {
       builder.header("Authorization", "Basic " + basicAuthCredentialsForTest).build();
     }
 
+    return HttpClient.newHttpClient().send(builder.build(), HttpResponse.BodyHandlers.ofString());
+  }
+
+  protected HttpResponse<String> httpGet(
+      String path, boolean isIncludeAuth, java.util.Map<String, String> headers) throws Exception {
+    HttpRequest.Builder builder =
+        HttpRequest.newBuilder().uri(URI.create("http://localhost:" + port + path)).GET();
+    headers.forEach(builder::header);
+    if (isIncludeAuth) {
+      builder.header("Authorization", "Basic " + basicAuthCredentialsForTest).build();
+    }
     return HttpClient.newHttpClient().send(builder.build(), HttpResponse.BodyHandlers.ofString());
   }
 

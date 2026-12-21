@@ -3,9 +3,9 @@ package budget.application.server.util;
 public class ApiPaths {
   private ApiPaths() {}
 
-  public static final String BASE_V1 = "/petssvc/api/v1";
+  public static final String BASE_V1 = "/api/v1";
 
-  public static final String APP_TESTS = "/petssvc/tests";
+  public static final String APP_TESTS = BASE_V1 + "/tests";
   public static final String APP_TESTS_PING = APP_TESTS + "/ping";
   public static final String APP_TESTS_SCHEDULERS = APP_TESTS + "/schedulers";
 
@@ -33,4 +33,6 @@ public class ApiPaths {
   public static final String INSIGHTS_V1_CF_SUMMARIES = INSIGHTS_V1 + "/cf-summaries";
   public static final String INSIGHTS_V1_CAT_SUMMARIES = INSIGHTS_V1 + "/cat-summaries";
   public static final String INSIGHTS_V1_ACC_SUMMARIES = INSIGHTS_V1 + "/acc-summaries";
+
+  public static final String AUTH_PROXY = "/api/auth";
 }

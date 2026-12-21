@@ -49,7 +49,7 @@ public class ServerSecurity extends ChannelDuplexHandler {
   }
 
   private boolean isNoAuthCheck(final String requestUri) {
-    return requestUri.matches("^.*/tests/ping.*");
+    return requestUri.matches("^.*/tests/ping.*") || requestUri.startsWith("/api/auth");
   }
 
   private boolean isBasicAuthenticated(final String actualAuth) {

@@ -2,6 +2,7 @@ package budget.application.server.core;
 
 import budget.application.server.handlers.AccountHandler;
 import budget.application.server.handlers.AppTestsHandler;
+import budget.application.server.handlers.AuthProxyHandler;
 import budget.application.server.handlers.BudgetHandler;
 import budget.application.server.handlers.CategoryHandler;
 import budget.application.server.handlers.CategoryTypeHandler;
@@ -11,6 +12,7 @@ import budget.application.server.handlers.TransactionHandler;
 public final class ServerContext {
 
   private final AppTestsHandler appTestsHandler;
+  private final AuthProxyHandler authProxyHandler;
   private final AccountHandler accountHandler;
   private final BudgetHandler budgetHandler;
   private final CategoryTypeHandler categoryTypeHandler;
@@ -20,6 +22,7 @@ public final class ServerContext {
 
   public ServerContext(
       AppTestsHandler appTestsHandler,
+      AuthProxyHandler authProxyHandler,
       AccountHandler accountHandler,
       BudgetHandler budgetHandler,
       CategoryTypeHandler categoryTypeHandler,
@@ -27,6 +30,7 @@ public final class ServerContext {
       InsightsHandler insightsHandler,
       TransactionHandler transactionHandler) {
     this.appTestsHandler = appTestsHandler;
+    this.authProxyHandler = authProxyHandler;
     this.accountHandler = accountHandler;
     this.budgetHandler = budgetHandler;
     this.categoryTypeHandler = categoryTypeHandler;
@@ -37,6 +41,10 @@ public final class ServerContext {
 
   public AppTestsHandler getAppTestsHandler() {
     return appTestsHandler;
+  }
+
+  public AuthProxyHandler getAuthProxyHandler() {
+    return authProxyHandler;
   }
 
   public AccountHandler getAccountHandler() {
