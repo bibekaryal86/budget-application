@@ -2,6 +2,8 @@ package budget.application.server.core;
 
 import budget.application.common.Constants;
 import budget.application.server.util.ServerUtils;
+import budget.application.server.util.TokenValidator;
+import budget.application.server.util.TokenValidatorAuthProxy;
 import io.github.bibekaryal86.shdsvc.dtos.ResponseWithMetadata;
 import io.github.bibekaryal86.shdsvc.helpers.CommonUtilities;
 import io.netty.channel.ChannelDuplexHandler;
@@ -13,6 +15,16 @@ import org.slf4j.LoggerFactory;
 
 public class ServerSecurity extends ChannelDuplexHandler {
   private static final Logger log = LoggerFactory.getLogger(ServerSecurity.class);
+
+  private final TokenValidator tokenValidator;
+
+  public ServerSecurity() {
+    this(new TokenValidatorAuthProxy());
+  }
+
+  public ServerSecurity(TokenValidator tokenValidator) {
+    this.tokenValidator = tokenValidator;
+  }
 
   @Override
   public void channelRead(final ChannelHandlerContext channelHandlerContext, final Object object)
@@ -38,7 +50,20 @@ public class ServerSecurity extends ChannelDuplexHandler {
         return;
       }
 
-      if (!isBasicAuthenticated(authHeader)) {
+      // Validate the auth token
+      boolean isBearerAuthenticated = false;
+      boolean isBasicAuthenticated = false;
+      final String authAppId = fullHttpRequest.headers().get(Constants.HEADER_X_AUTH_APPID);
+      final int authHeaderAppId = CommonUtilities.parseIntNoEx(authAppId);
+      isBearerAuthenticated = isBearerAuthenticated(authHeader, authHeaderAppId);
+
+      // Validate basic authentication, comes from gateway requests
+      if (!isBearerAuthenticated) {
+        isBasicAuthenticated = isBasicAuthenticated(authHeader);
+      }
+
+      // Return an error only if both validations fail
+      if (!isBearerAuthenticated && !isBasicAuthenticated) {
         ResponseWithMetadata response = ServerUtils.getResponseWithMetadata("Not Authorized...");
         ServerUtils.sendResponse(channelHandlerContext, HttpResponseStatus.UNAUTHORIZED, response);
         return;
@@ -49,7 +74,7 @@ public class ServerSecurity extends ChannelDuplexHandler {
   }
 
   private boolean isNoAuthCheck(final String requestUri) {
-    return requestUri.matches("^.*/tests/ping.*");
+    return requestUri.matches("^.*/tests/ping.*") || requestUri.startsWith("/api/auth");
   }
 
   private boolean isBasicAuthenticated(final String actualAuth) {
@@ -57,5 +82,9 @@ public class ServerSecurity extends ChannelDuplexHandler {
     final String password = CommonUtilities.getSystemEnvProperty(Constants.ENV_SELF_PASSWORD);
     final String expectedAuth = CommonUtilities.getBasicAuth(username, password);
     return Objects.equals(expectedAuth, actualAuth);
+  }
+
+  private boolean isBearerAuthenticated(final String tokenToValidate, final int appIdToValidate) {
+    return tokenValidator.validate(tokenToValidate, appIdToValidate);
   }
 }

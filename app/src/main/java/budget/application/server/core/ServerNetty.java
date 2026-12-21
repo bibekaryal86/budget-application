@@ -53,7 +53,7 @@ public class ServerNetty {
                       .addLast(new HttpServerCodec())
                       .addLast(new HttpObjectAggregator(Constants.MAX_CONTENT_LENGTH))
                       .addLast(new ServerLogging())
-                      .addLast(new ServerSecurity())
+                      .addLast(new ServerSecurity(serverContext.getTokenValidator()))
                       .addLast(new ServerRouter(serverContext))
                       .addLast(new ExceptionHandler())
                       .addLast(new NotFoundHandler());

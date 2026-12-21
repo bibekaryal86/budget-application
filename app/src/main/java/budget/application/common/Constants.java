@@ -1,8 +1,6 @@
 package budget.application.common;
 
-import io.github.bibekaryal86.shdsvc.dtos.AuthToken;
 import io.github.bibekaryal86.shdsvc.helpers.CommonUtilities;
-import io.netty.util.AttributeKey;
 import java.util.List;
 import java.util.Objects;
 import java.util.stream.Stream;
@@ -27,13 +25,12 @@ public class Constants {
   public static final String ENV_DB_USERNAME_SANDBOX = "DB_USERNAME_SANDBOX";
   public static final String ENV_DB_PASSWORD_SANDBOX = "DB_PASSWORD_SANDBOX";
   public static final String ENV_DB_SCHEMA_SANDBOX = "DB_SCHEMA_SANDBOX";
-  public static final String ENV_ENVSVC_BASE_URL = "ENVSVC_BASE_URL";
-  public static final String ENV_ENVSVC_USERNAME = "ENVSVC_USR";
-  public static final String ENV_ENVSVC_PASSWORD = "ENVSVC_PWD";
   public static final String ENV_EMAIL_API_URL = "EMAIL_API_URL";
   public static final String ENV_EMAIL_API_USERNAME = "EMAIL_API_USR";
   public static final String ENV_EMAIL_API_PASSWORD = "EMAIL_API_PWD";
   public static final String ENV_RECON_EMAIL_TO = "RECON_EMAIL_TO";
+  public static final String ENV_PROXY_HEADERS = "PROXY_HEADERS";
+  public static final String ENV_AUTH_PROXY_URL = "AUTH_PROXY_URL";
   public static final List<String> ENV_KEY_NAMES =
       List.of(
           ENV_SERVER_PORT,
@@ -44,10 +41,9 @@ public class Constants {
           ENV_EMAIL_API_URL,
           ENV_EMAIL_API_USERNAME,
           ENV_EMAIL_API_PASSWORD,
-          ENV_ENVSVC_BASE_URL,
-          ENV_ENVSVC_USERNAME,
-          ENV_ENVSVC_PASSWORD,
-          ENV_RECON_EMAIL_TO);
+          ENV_RECON_EMAIL_TO,
+          ENV_PROXY_HEADERS,
+          ENV_AUTH_PROXY_URL);
   public static final List<String> ENV_KEY_NAMES_PROD =
       List.of(
           ENV_DB_HOST_PROD,
@@ -63,15 +59,13 @@ public class Constants {
           ENV_DB_PASSWORD_SANDBOX,
           ENV_DB_SCHEMA_SANDBOX);
 
+  public static final String HEADER_X_AUTH_APPID = "x-auth-appid";
+
   public static final String THIS_APP_NAME = "petssvc";
-  public static final String THIS_APP_NAME_ENV_DETAILS = "petsservice";
-  public static final String ENV_PORT_DEFAULT = "8101";
+  public static final String ENV_PORT_DEFAULT = "7201";
   public static final String ENV_TIME_ZONE_DEFAULT = "America/Denver";
   public static final String PRODUCTION_ENV = "production";
   public static final String TESTING_ENV = "test_mode";
-
-  public static final AttributeKey<String> REQUEST_ID = AttributeKey.valueOf("REQUEST_ID");
-  public static final AttributeKey<AuthToken> AUTH_TOKEN = AttributeKey.valueOf("AUTH_TOKEN");
 
   public static final int BOSS_GROUP_THREADS = 1;
   public static final int WORKER_GROUP_THREADS = 8;
