@@ -73,19 +73,19 @@ public class ServerSecurity extends ChannelDuplexHandler {
     return Objects.equals(expectedAuth, actualAuth);
   }
 
-  private boolean isBearerAuthenticated(
-      final String tokenToValidate, final int appIdToValidate) {
+  private boolean isBearerAuthenticated(final String tokenToValidate, final int appIdToValidate) {
     final String VALIDATE_TOKEN_API =
         CommonUtilities.getSystemEnvProperty(Constants.ENV_AUTH_PROXY_URL)
             + "/v1/sso/%s/validate/token";
     final String validateTokenApiUrl = String.format(VALIDATE_TOKEN_API, appIdToValidate);
-    HttpResponse<AuthToken> authTokenHttpResponse = Connector.sendRequest(
-        validateTokenApiUrl,
-        Enums.HttpMethod.GET,
-        new TypeReference<AuthToken>() {},
-        tokenToValidate,
-        null,
-        null);
+    HttpResponse<AuthToken> authTokenHttpResponse =
+        Connector.sendRequest(
+            validateTokenApiUrl,
+            Enums.HttpMethod.GET,
+            new TypeReference<AuthToken>() {},
+            tokenToValidate,
+            null,
+            null);
     return authTokenHttpResponse.statusCode() == 200;
   }
 }
