@@ -24,6 +24,8 @@ import budget.application.server.handlers.CategoryTypeHandler;
 import budget.application.server.handlers.InsightsHandler;
 import budget.application.server.handlers.TransactionHandler;
 import budget.application.server.util.ProxyClient;
+import budget.application.server.util.TokenValidator;
+import budget.application.server.util.TokenValidatorAuthProxy;
 import budget.application.service.domain.AccountBalancesService;
 import budget.application.service.domain.AccountService;
 import budget.application.service.domain.BudgetService;
@@ -43,10 +45,14 @@ public final class AppContext {
   private final ServerContext serverContext;
 
   public AppContext(DataSource dataSource, Email email) throws SQLException {
-    this(dataSource, email, new ProxyClient());
+    this(dataSource, email, new ProxyClient(), new TokenValidatorAuthProxy());
   }
 
-  public AppContext(DataSource dataSource, Email email, ProxyClient proxyClient)
+  public AppContext(
+      DataSource dataSource,
+      Email email,
+      ProxyClient proxyClient,
+      TokenValidator tokenValidatorAuthProxy)
       throws SQLException {
     CategoryTypeCache categoryTypeCache = new CategoryTypeCache();
     CategoryCache categoryCache = new CategoryCache();
@@ -112,7 +118,8 @@ public final class AppContext {
             categoryTypeHandler,
             categoryHandler,
             insightsHandler,
-            transactionHandler);
+            transactionHandler,
+            tokenValidatorAuthProxy);
 
     // seed caches
     try (Connection connection = dataSource.getConnection()) {

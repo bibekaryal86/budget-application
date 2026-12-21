@@ -2,11 +2,8 @@ package budget.application.server.core;
 
 import budget.application.common.Constants;
 import budget.application.server.util.ServerUtils;
-import com.fasterxml.jackson.core.type.TypeReference;
-import io.github.bibekaryal86.shdsvc.Connector;
-import io.github.bibekaryal86.shdsvc.dtos.AuthToken;
-import io.github.bibekaryal86.shdsvc.dtos.Enums;
-import io.github.bibekaryal86.shdsvc.dtos.HttpResponse;
+import budget.application.server.util.TokenValidator;
+import budget.application.server.util.TokenValidatorAuthProxy;
 import io.github.bibekaryal86.shdsvc.dtos.ResponseWithMetadata;
 import io.github.bibekaryal86.shdsvc.helpers.CommonUtilities;
 import io.netty.channel.ChannelDuplexHandler;
@@ -18,6 +15,16 @@ import org.slf4j.LoggerFactory;
 
 public class ServerSecurity extends ChannelDuplexHandler {
   private static final Logger log = LoggerFactory.getLogger(ServerSecurity.class);
+
+  private final TokenValidator tokenValidator;
+
+  public ServerSecurity() {
+    this(new TokenValidatorAuthProxy());
+  }
+
+  public ServerSecurity(TokenValidator tokenValidator) {
+    this.tokenValidator = tokenValidator;
+  }
 
   @Override
   public void channelRead(final ChannelHandlerContext channelHandlerContext, final Object object)
@@ -44,12 +51,16 @@ public class ServerSecurity extends ChannelDuplexHandler {
       }
 
       // Validate the auth token
+      boolean isBearerAuthenticated = false;
+      boolean isBasicAuthenticated = false;
       final String authAppId = fullHttpRequest.headers().get(Constants.HEADER_X_AUTH_APPID);
       final int authHeaderAppId = CommonUtilities.parseIntNoEx(authAppId);
-      final boolean isBearerAuthenticated = isBearerAuthenticated(authHeader, authHeaderAppId);
+      isBearerAuthenticated = isBearerAuthenticated(authHeader, authHeaderAppId);
 
       // Validate basic authentication, comes from gateway requests
-      final boolean isBasicAuthenticated = isBasicAuthenticated(authHeader);
+      if (!isBearerAuthenticated) {
+        isBasicAuthenticated = isBasicAuthenticated(authHeader);
+      }
 
       // Return an error only if both validations fail
       if (!isBearerAuthenticated && !isBasicAuthenticated) {
@@ -74,18 +85,6 @@ public class ServerSecurity extends ChannelDuplexHandler {
   }
 
   private boolean isBearerAuthenticated(final String tokenToValidate, final int appIdToValidate) {
-    final String VALIDATE_TOKEN_API =
-        CommonUtilities.getSystemEnvProperty(Constants.ENV_AUTH_PROXY_URL)
-            + "/v1/sso/%s/validate/token";
-    final String validateTokenApiUrl = String.format(VALIDATE_TOKEN_API, appIdToValidate);
-    HttpResponse<AuthToken> authTokenHttpResponse =
-        Connector.sendRequest(
-            validateTokenApiUrl,
-            Enums.HttpMethod.GET,
-            new TypeReference<AuthToken>() {},
-            tokenToValidate,
-            null,
-            null);
-    return authTokenHttpResponse.statusCode() == 200;
+    return tokenValidator.validate(tokenToValidate, appIdToValidate);
   }
 }

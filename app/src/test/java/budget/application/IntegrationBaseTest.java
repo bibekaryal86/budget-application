@@ -2,7 +2,9 @@ package budget.application;
 
 import budget.application.common.Constants;
 import budget.application.server.core.ServerNetty;
+import budget.application.server.core.ServerSecurity;
 import budget.application.server.util.ProxyClient;
+import budget.application.server.util.TokenValidator;
 import io.github.bibekaryal86.shdsvc.Email;
 import java.net.URI;
 import java.net.http.HttpClient;
@@ -17,6 +19,10 @@ import org.junit.jupiter.api.BeforeAll;
 import org.mockito.Mock;
 import org.mockito.Mockito;
 
+import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.when;
+
 public abstract class IntegrationBaseTest {
 
   protected static ServerNetty server;
@@ -27,6 +33,7 @@ public abstract class IntegrationBaseTest {
   protected static TestDataHelper testDataHelper;
   protected static AppContext testAppContext;
   protected static ProxyClient testProxyClient;
+  protected static TokenValidator testTokenValidator;
 
   @Mock protected static Email testEmail;
 
@@ -39,10 +46,15 @@ public abstract class IntegrationBaseTest {
     testDataHelper = new TestDataHelper(testDataSource);
 
     testProxyClient = Mockito.mock(ProxyClient.class);
-    testAppContext = new AppContext(testDataSource, testEmail, testProxyClient);
+    testTokenValidator = Mockito.mock(TokenValidator.class);
+
+    testAppContext = new AppContext(testDataSource, testEmail, testProxyClient, testTokenValidator);
     server = new ServerNetty(testAppContext.getServerContext());
     server.start();
     port = server.getBoundPort();
+
+    when(testTokenValidator.validate(anyString(), anyInt()))
+            .thenReturn(true);
   }
 
   @AfterAll
