@@ -1,8 +1,11 @@
 package budget.application;
 
+import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.when;
+
 import budget.application.common.Constants;
 import budget.application.server.core.ServerNetty;
-import budget.application.server.core.ServerSecurity;
 import budget.application.server.util.ProxyClient;
 import budget.application.server.util.TokenValidator;
 import io.github.bibekaryal86.shdsvc.Email;
@@ -18,10 +21,6 @@ import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.mockito.Mock;
 import org.mockito.Mockito;
-
-import static org.mockito.ArgumentMatchers.anyInt;
-import static org.mockito.ArgumentMatchers.anyString;
-import static org.mockito.Mockito.when;
 
 public abstract class IntegrationBaseTest {
 
@@ -53,8 +52,7 @@ public abstract class IntegrationBaseTest {
     server.start();
     port = server.getBoundPort();
 
-    when(testTokenValidator.validate(anyString(), anyInt()))
-            .thenReturn(true);
+    when(testTokenValidator.validate(anyString(), anyInt())).thenReturn(true);
   }
 
   @AfterAll
