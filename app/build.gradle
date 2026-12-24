@@ -41,13 +41,12 @@ repositories {
 
 dependencies {
     // from personal library
-    implementation 'io.github.bibekaryal86:shdsvc:1.0.13'
+    implementation 'io.github.bibekaryal86:shdsvc:1.0.14'
     // others
     implementation 'io.netty:netty-all:4.2.22.Final'
 
     implementation 'org.slf4j:slf4j-api:2.0.20'
     implementation 'ch.qos.logback:logback-classic:1.6.10'
-    implementation 'net.logstash.logback:logstash-logback-encoder:9.0'
     implementation 'com.zaxxer:HikariCP:7.1.0'
     implementation 'com.squareup.okhttp3:okhttp:5.5.1'
 

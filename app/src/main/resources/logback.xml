@@ -14,42 +14,12 @@
         </encoder>
     </appender>
 
-    <appender name="JSON" class="ch.qos.logback.core.ConsoleAppender">
-        <encoder class="net.logstash.logback.encoder.LoggingEventCompositeJsonEncoder">
-            <providers>
-                <timestamp>
-                    <fieldName>timestamp</fieldName>
-                    <pattern>yyyy-MM-dd'T'HH:mm:ss.SSSZ</pattern>
-                </timestamp>
-                <pattern>
-                    <pattern>
-                        { "application": "petssvc" }
-                    </pattern>
-                </pattern>
-                <logLevel>
-                    <fieldName>level</fieldName>
-                </logLevel>
-                <threadName>
-                    <fieldName>thread</fieldName>
-                </threadName>
-                <loggerName>
-                    <fieldName>logger</fieldName>
-                </loggerName>
-                <message/>
-                <mdc/>
-                <arguments/>
-                <stackTrace/>
-            </providers>
-        </encoder>
-    </appender>
-
     <logger name="io.github.bibekaryal86" level="DEBUG" additivity="false">
         <appender-ref ref="STDOUT"/>
-        <appender-ref ref="JSON"/>
     </logger>
 
     <root level="INFO">
-        <appender-ref ref="JSON"/>
+        <appender-ref ref="STDOUT"/>
     </root>
 
 </configuration>
