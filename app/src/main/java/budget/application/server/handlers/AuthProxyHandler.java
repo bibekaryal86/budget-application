@@ -128,8 +128,7 @@ public class AuthProxyHandler extends SimpleChannelInboundHandler<FullHttpReques
 
     final Headers.Builder headersBuilder = new Headers.Builder();
     fullHttpRequest.headers().entries().stream()
-        .filter(
-            stringStringEntry -> proxyHeaders.contains(stringStringEntry.getKey().toLowerCase()))
+        .filter(stringStringEntry -> isProxyHeader(stringStringEntry.getKey()))
         .forEach(httpHeaders -> headersBuilder.add(httpHeaders.getKey(), httpHeaders.getValue()));
 
     Request.Builder requestBuilder =
@@ -139,6 +138,11 @@ public class AuthProxyHandler extends SimpleChannelInboundHandler<FullHttpReques
             .headers(headersBuilder.build());
 
     return requestBuilder.build();
+  }
+
+  private boolean isProxyHeader(final String headerName) {
+    return HttpHeaderNames.COOKIE.contentEqualsIgnoreCase(headerName)
+        || proxyHeaders.contains(headerName.toLowerCase());
   }
 
   private HttpUrl rewriteUrl(final String incomingUri) {

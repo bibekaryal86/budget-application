@@ -93,7 +93,6 @@ public class Constants {
   public static final int DEFAULT_PAGE_NUMBER = 1;
   public static final int DEFAULT_PER_PAGE = 100;
 
-  // the client sends totalMonths=12 when only a year is selected (no month)
   public static final int INSIGHTS_YEARLY_TOTAL_MONTHS = 12;
   public static final int INSIGHTS_YEARLY_TOTAL_YEARS = 5;
 

@@ -76,7 +76,6 @@ public class InsightsDao {
         while (resultSet.next()) {
           InsightsResponse.CashFlowSummary summary = cashFlowSummaryRowMapper.map(resultSet);
           if (isYearly) {
-            // do not include years without any data
             if (isEmpty(summary.cashFlowAmounts())) {
               continue;
             }

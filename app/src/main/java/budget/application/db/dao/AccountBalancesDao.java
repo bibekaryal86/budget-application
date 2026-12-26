@@ -83,7 +83,6 @@ public class AccountBalancesDao extends BaseDao<AccountBalances> {
     boolean hasAccountIds = !CommonUtilities.isEmpty(accountIds);
     params.add(hasAccountIds);
     params.add(hasAccountIds ? accountIds.toArray(new UUID[0]) : null);
-    // yearly uses the december balance as the year end balance
     params.add(isYearly);
 
     String sql =
