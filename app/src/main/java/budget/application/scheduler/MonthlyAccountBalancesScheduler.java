@@ -80,7 +80,8 @@ public class MonthlyAccountBalancesScheduler {
       nextRun = endOfMonth.atTime(runAt);
     }
 
-    return Duration.between(now.toLocalDateTime(), nextRun).toMillis();
+    // use the time zone, the delay is an hour off if daylight saving time changes in between
+    return Duration.between(now, nextRun.atZone(now.getZone())).toMillis();
   }
 
   public LocalDateTime getNextRunTime() {
@@ -94,6 +95,6 @@ public class MonthlyAccountBalancesScheduler {
       return LocalDateTime.now();
     }
 
-    return LocalDateTime.now().plus(delayMillis, ChronoUnit.MILLIS);
+    return ZonedDateTime.now().plus(delayMillis, ChronoUnit.MILLIS).toLocalDateTime();
   }
 }
