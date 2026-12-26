@@ -336,11 +336,31 @@ public class InsightsHandlerTest extends IntegrationBaseTest {
     InsightsResponse.CashFlowSummaries cfResponse =
         JsonUtils.fromJson(resp.body(), InsightsResponse.CashFlowSummaries.class);
     Assertions.assertEquals(
-        List.of("2006", "2007", "2008", "2009", "2010"),
+        List.of("2006", "2009", "2010"), // 2007 and 2008 do not have data
         cfResponse.data().stream().map(InsightsResponse.CashFlowSummary::yearMonth).toList());
     Assertions.assertEquals(
-        List.of(80, 0, 0, 40, 30),
+        List.of(80, 40, 30),
         cfResponse.data().stream().map(s -> s.cashFlowAmounts().expenses().intValue()).toList());
+
+    // no data in any of the years
+    resp =
+        httpGet(
+            ApiPaths.INSIGHTS_V1_CF_SUMMARIES
+                + "?beginDate=1990-01-01&endDate=1990-12-31&totalMonths=12",
+            Boolean.TRUE);
+    Assertions.assertEquals(200, resp.statusCode());
+    cfResponse = JsonUtils.fromJson(resp.body(), InsightsResponse.CashFlowSummaries.class);
+    Assertions.assertTrue(cfResponse.data().isEmpty());
+
+    // months without data are still included
+    resp =
+        httpGet(
+            ApiPaths.INSIGHTS_V1_CF_SUMMARIES
+                + "?beginDate=1990-12-01&endDate=1990-12-31&totalMonths=3",
+            Boolean.TRUE);
+    Assertions.assertEquals(200, resp.statusCode());
+    cfResponse = JsonUtils.fromJson(resp.body(), InsightsResponse.CashFlowSummaries.class);
+    Assertions.assertEquals(3, cfResponse.data().size());
 
     resp =
         httpGet(

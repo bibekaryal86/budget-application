@@ -76,6 +76,10 @@ public class InsightsDao {
         while (resultSet.next()) {
           InsightsResponse.CashFlowSummary summary = cashFlowSummaryRowMapper.map(resultSet);
           if (isYearly) {
+            // do not include years without any data
+            if (isEmpty(summary.cashFlowAmounts())) {
+              continue;
+            }
             LocalDate beginDateRes = resultSet.getObject("begin_date", LocalDate.class);
             summary =
                 new InsightsResponse.CashFlowSummary(
@@ -167,6 +171,12 @@ public class InsightsDao {
       }
     }
     return new ArrayList<>(categorySummaryMap.values());
+  }
+
+  private static boolean isEmpty(InsightsResponse.CashFlowAmounts amounts) {
+    return amounts.incomes().signum() == 0
+        && amounts.expenses().signum() == 0
+        && amounts.savings().signum() == 0;
   }
 
   /**
