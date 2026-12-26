@@ -17,12 +17,12 @@ jobs:
       - name: Test Database Connection Push
         if: github.event_name == 'push'
         run: |
-          pg_isready -h ${{ secrets.DB_HOST }} -p 6543 -U ${{ secrets.DB_USERNAME }} -d ${{ secrets.DB_DBNAME }}
+          pg_isready -h ${{ secrets.DB_HOST }} -p ${{ secrets.DB_PORT }} -U ${{ secrets.DB_USERNAME }} -d ${{ secrets.DB_DBNAME }}
 
       - name: Test Database Connection Pull
         if: github.event_name == 'pull_request'
         run: |
-          pg_isready -h ${{ secrets.DB_HOST_SANDBOX }} -p 6543 -U ${{ secrets.DB_USERNAME_SANDBOX }} -d ${{ secrets.DB_DBNAME_SANDBOX }}
+          pg_isready -h ${{ secrets.DB_HOST_SANDBOX }} -p ${{ secrets.DB_PORT_SANDBOX }} -U ${{ secrets.DB_USERNAME_SANDBOX }} -d ${{ secrets.DB_DBNAME_SANDBOX }}
 
       - name: Run Flyway Migrations (Production)
         if: github.event_name == 'push'

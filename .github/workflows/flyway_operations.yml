@@ -37,12 +37,14 @@ jobs:
         run: |
           if [[ "${{ inputs.environment }}" == "PROD" ]]; then
             echo "host=${{ secrets.DB_HOST }}" >> $GITHUB_OUTPUT
+            echo "port=${{ secrets.DB_PORT }}" >> $GITHUB_OUTPUT
             echo "user=${{ secrets.DB_USERNAME }}" >> $GITHUB_OUTPUT
             echo "pass=${{ secrets.DB_PASSWORD }}" >> $GITHUB_OUTPUT
             echo "db=${{ secrets.DB_DBNAME }}" >> $GITHUB_OUTPUT
             echo "schema=${{ secrets.DB_SCHEMAS }}" >> $GITHUB_OUTPUT
           else
             echo "host=${{ secrets.DB_HOST_SANDBOX }}" >> $GITHUB_OUTPUT
+            echo "port=${{ secrets.DB_PORT_SANDBOX }}" >> $GITHUB_OUTPUT
             echo "user=${{ secrets.DB_USERNAME_SANDBOX }}" >> $GITHUB_OUTPUT
             echo "pass=${{ secrets.DB_PASSWORD_SANDBOX }}" >> $GITHUB_OUTPUT
             echo "db=${{ secrets.DB_DBNAME_SANDBOX }}" >> $GITHUB_OUTPUT
@@ -51,7 +53,7 @@ jobs:
 
       - name: Test Database Connection
         run: |
-          pg_isready -h ${{ steps.db.outputs.host }} -p 6543 -U ${{ steps.db.outputs.user }} -d ${{ steps.db.outputs.db }}
+          pg_isready -h ${{ steps.db.outputs.host }} -p ${{ steps.db.outputs.port }} -U ${{ steps.db.outputs.user }} -d ${{ steps.db.outputs.db }}
 
       - name: Run Flyway Command
         run: |
