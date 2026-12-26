@@ -1,5 +1,6 @@
 package budget.application.db.util;
 
+import budget.application.common.Constants;
 import java.sql.Array;
 import java.sql.PreparedStatement;
 import java.sql.SQLException;
@@ -78,6 +79,14 @@ public class DaoUtils {
 
   public static String getYearMonth(LocalDate date) {
     return String.format("%02d/%02d", date.getYear() % 100, date.getMonthValue());
+  }
+
+  public static boolean isYearly(int totalMonths) {
+    return totalMonths == Constants.INSIGHTS_YEARLY_TOTAL_MONTHS;
+  }
+
+  public static String getPeriodLabel(LocalDate date, boolean isYearly) {
+    return isYearly ? String.valueOf(date.getYear()) : getYearMonth(date);
   }
 
   private static String updateString(String value) {

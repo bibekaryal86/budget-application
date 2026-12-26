@@ -149,9 +149,10 @@ public class TransactionDao extends BaseDao<Transaction> {
         };
 
     if (beginDate != null && endDate != null) {
-      addWhere.accept("t.txn_date >= ? AND t.txn_date <= ?");
+      // txn_date has a time, so compare with the next day to include all of the end date
+      addWhere.accept("t.txn_date >= ? AND t.txn_date < ?");
       params.add(beginDate);
-      params.add(endDate);
+      params.add(endDate.plusDays(1));
     }
     if (!CommonUtilities.isEmpty(transactionIds)) {
       addWhere.accept("t.id IN (" + DaoUtils.placeholders(transactionIds.size()) + ")");

@@ -297,6 +297,25 @@ public class TransactionHandlerTest extends IntegrationBaseTest {
   }
 
   @Test
+  void testReadTransactionsIncludesAllOfEndDate() throws Exception {
+    UUID endDateTxnId = UUID.randomUUID();
+    UUID nextDayTxnId = UUID.randomUUID();
+    testDataHelper.insertTransaction(endDateTxnId, LocalDateTime.of(2010, 12, 31, 18, 30), 10.00);
+    testDataHelper.insertTransactionItem(endDateTxnId, endDateTxnId, TEST_ID, 10.00, List.of());
+    testDataHelper.insertTransaction(nextDayTxnId, LocalDateTime.of(2011, 1, 1, 0, 0), 20.00);
+    testDataHelper.insertTransactionItem(nextDayTxnId, nextDayTxnId, TEST_ID, 20.00, List.of());
+
+    HttpResponse<String> resp =
+        httpGet(
+            ApiPaths.TRANSACTIONS_V1 + "?beginDate=2010-12-01&endDate=2010-12-31", Boolean.TRUE);
+    Assertions.assertEquals(200, resp.statusCode());
+    TransactionResponse response = JsonUtils.fromJson(resp.body(), TransactionResponse.class);
+    Assertions.assertEquals(
+        List.of(endDateTxnId),
+        response.data().transactions().stream().map(TransactionResponse.Transaction::id).toList());
+  }
+
+  @Test
   void testReadTransactionMerchants() throws Exception {
     UUID txnId1 = UUID.randomUUID();
     UUID txnId2 = UUID.randomUUID();

@@ -42,7 +42,7 @@ public class MonthlyAccountBalancesScheduler {
             ZoneId.of(
                 CommonUtilities.getSystemEnvProperty(
                     Constants.ENV_TIME_ZONE, Constants.ENV_TIME_ZONE_DEFAULT)));
-    long delayMillis = computeDelayToNextEndOfMonth(now, LocalTime.of(23, 0));
+    long delayMillis = computeDelayToNextEndOfMonth(now, LocalTime.of(23, 45));
     log.info("Scheduling monthly account balances scheduler in {} ms", delayMillis);
 
     scheduledFuture =
