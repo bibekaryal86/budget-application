@@ -30,7 +30,7 @@ jobs:
           docker run --rm \
           -v ${{ github.workspace }}/app/src/main/resources/db/migration:/flyway/sql \
           flyway/flyway:11.9.1 \
-          -url=jdbc:postgresql://${{ secrets.DB_HOST }}:6543/${{ secrets.DB_DBNAME }} \
+          -url=jdbc:postgresql://${{ secrets.DB_HOST }}:${{ secrets.DB_PORT }}/${{ secrets.DB_DBNAME }} \
           -user=${{ secrets.DB_USERNAME }} \
           -password=${{ secrets.DB_PASSWORD }} \
           -schemas=${{ secrets.DB_SCHEMAS }} \
@@ -42,7 +42,7 @@ jobs:
           docker run --rm \
             -v ${{ github.workspace }}/app/src/main/resources/db/migration:/flyway/sql \
             flyway/flyway:11.9.1 \
-            -url=jdbc:postgresql://${{ secrets.DB_HOST_SANDBOX }}:6543/${{ secrets.DB_DBNAME_SANDBOX }} \
+            -url=jdbc:postgresql://${{ secrets.DB_HOST_SANDBOX }}:${{ secrets.DB_PORT_SANDBOX }}/${{ secrets.DB_DBNAME_SANDBOX }} \
             -user=${{ secrets.DB_USERNAME_SANDBOX }} \
             -password=${{ secrets.DB_PASSWORD_SANDBOX }} \
             -schemas=${{ secrets.DB_SCHEMAS_SANDBOX }} \
