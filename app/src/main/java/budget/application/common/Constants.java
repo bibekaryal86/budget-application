@@ -93,6 +93,9 @@ public class Constants {
   public static final int DEFAULT_PAGE_NUMBER = 1;
   public static final int DEFAULT_PER_PAGE = 100;
 
+  public static final int INSIGHTS_YEARLY_TOTAL_MONTHS = 12;
+  public static final int INSIGHTS_YEARLY_TOTAL_YEARS = 5;
+
   static {
     IS_PRODUCTION =
         Objects.equals(

@@ -4,8 +4,8 @@ import budget.application.service.domain.AccountBalancesService;
 import budget.application.service.domain.TransactionService;
 import java.util.HashMap;
 import java.util.Map;
-import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
+import java.util.concurrent.ScheduledThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
 import javax.sql.DataSource;
 import org.slf4j.Logger;
@@ -23,12 +23,17 @@ public class ScheduleManager {
       DataSource dataSource,
       TransactionService transactionService,
       AccountBalancesService accountBalancesService) {
-    this.scheduledExecutorService =
-        Executors.newSingleThreadScheduledExecutor(r -> {
-          Thread t = new Thread(r, "scheduler-main");
-          t.setDaemon(false);
-          return t;
-        });
+    ScheduledThreadPoolExecutor scheduledThreadPoolExecutor =
+        new ScheduledThreadPoolExecutor(
+            1,
+            r -> {
+              Thread t = new Thread(r, "scheduler-main");
+              t.setDaemon(false);
+              return t;
+            });
+    // do not wait for the pending monthly job on shutdown, a job already running can still finish
+    scheduledThreadPoolExecutor.setExecuteExistingDelayedTasksAfterShutdownPolicy(false);
+    this.scheduledExecutorService = scheduledThreadPoolExecutor;
 
     this.dailyTransactionReconScheduler =
         new DailyTransactionReconScheduler(transactionService, scheduledExecutorService);

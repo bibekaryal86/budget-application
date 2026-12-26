@@ -16,6 +16,7 @@ import budget.application.IntegrationBaseTest;
 import budget.application.server.handlers.AuthProxyHandler;
 import budget.application.server.util.ApiPaths;
 import budget.application.server.util.ProxyClient;
+import com.sun.net.httpserver.HttpServer;
 import io.netty.buffer.Unpooled;
 import io.netty.channel.ChannelFuture;
 import io.netty.channel.ChannelHandlerContext;
@@ -29,9 +30,12 @@ import io.netty.handler.codec.http.HttpMethod;
 import io.netty.handler.codec.http.HttpResponseStatus;
 import io.netty.handler.codec.http.HttpVersion;
 import io.netty.util.CharsetUtil;
+import java.net.InetAddress;
+import java.net.InetSocketAddress;
 import java.net.http.HttpResponse;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.atomic.AtomicReference;
 import okhttp3.Headers;
 import okhttp3.HttpUrl;
 import okhttp3.MediaType;
@@ -109,6 +113,60 @@ class AuthProxyHandlerTest extends IntegrationBaseTest {
     assertEquals("{\"email\":\"test@example.com\"}", proxiedRequestBody(proxiedRequest));
 
     channel.finishAndReleaseAll();
+  }
+
+  @Test
+  void forwardsCookiesInBothDirections() throws Exception {
+    // use a real client and server, to include what the http client does with cookies
+    AtomicReference<com.sun.net.httpserver.Headers> received = new AtomicReference<>();
+    HttpServer authServer =
+        HttpServer.create(new InetSocketAddress(InetAddress.getLoopbackAddress(), 0), 0);
+    authServer.createContext(
+        "/api/v1/cors/platform/4/profile/1/refresh",
+        exchange -> {
+          received.set(exchange.getRequestHeaders());
+          exchange.getResponseHeaders().add("Set-Cookie", "refresh_token=new-refresh; Path=/");
+          exchange.getResponseHeaders().add("Set-Cookie", "csrf_token=new-csrf; Path=/");
+          exchange.sendResponseHeaders(200, 2);
+          exchange.getResponseBody().write("{}".getBytes());
+          exchange.close();
+        });
+    authServer.start();
+
+    try {
+      // cookie is not in the configured headers
+      handler =
+          new AuthProxyHandler(
+              new ProxyClient(),
+              List.of("x-auth-csrf"),
+              HttpUrl.parse("http://127.0.0.1:" + authServer.getAddress().getPort() + "/api"));
+      FullHttpRequest request =
+          new DefaultFullHttpRequest(
+              HttpVersion.HTTP_1_1,
+              HttpMethod.GET,
+              ApiPaths.AUTH_PROXY + "/v1/cors/platform/4/profile/1/refresh");
+      request.headers().set("Cookie", "refresh_token=old-refresh; csrf_token=old-csrf");
+      request.headers().set("X-Auth-Csrf", "old-csrf");
+      request.headers().set("Ignored-Header", "ignored");
+
+      EmbeddedChannel channel = new EmbeddedChannel(handler);
+      channel.writeInbound(request);
+
+      FullHttpResponse response = channel.readOutbound();
+      assertNotNull(response);
+      assertEquals(HttpResponseStatus.OK, response.status());
+      assertEquals(
+          List.of("refresh_token=new-refresh; Path=/", "csrf_token=new-csrf; Path=/"),
+          response.headers().getAll(HttpHeaderNames.SET_COOKIE));
+      assertEquals(
+          List.of("refresh_token=old-refresh; csrf_token=old-csrf"), received.get().get("Cookie"));
+      assertEquals(List.of("old-csrf"), received.get().get("X-Auth-Csrf"));
+      assertFalse(received.get().containsKey("Ignored-Header"));
+
+      channel.finishAndReleaseAll();
+    } finally {
+      authServer.stop(0);
+    }
   }
 
   @Test

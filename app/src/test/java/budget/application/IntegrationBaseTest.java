@@ -68,7 +68,7 @@ public abstract class IntegrationBaseTest {
       }
     });
     System.setProperty(Constants.SPRING_PROFILES_ACTIVE, Constants.TESTING_ENV);
-    System.setProperty(Constants.ENV_SERVER_PORT, Constants.ENV_PORT_DEFAULT);
+    System.setProperty(Constants.ENV_SERVER_PORT, "0"); // any free port
     System.setProperty(Constants.ENV_PROXY_HEADERS, "authorization,x-auth-csrf");
     System.setProperty(Constants.ENV_AUTH_PROXY_URL, "https://auth.example.com");
   }

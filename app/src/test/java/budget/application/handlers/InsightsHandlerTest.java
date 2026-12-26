@@ -320,6 +320,100 @@ public class InsightsHandlerTest extends IntegrationBaseTest {
   }
 
   @Test
+  void testInsightsYearlySummaries() throws Exception {
+    // far from the current date, so data from setup() is not included
+    insertExpense(LocalDateTime.of(2010, 1, 1, 0, 0), 10.00);
+    insertExpense(LocalDateTime.of(2010, 11, 15, 0, 0), 20.00);
+    insertExpense(LocalDateTime.of(2009, 12, 31, 0, 0), 40.00);
+    insertExpense(LocalDateTime.of(2006, 1, 1, 0, 0), 80.00);
+    insertExpense(LocalDateTime.of(2005, 12, 31, 0, 0), 160.00); // out of range
+    insertExpense(LocalDateTime.of(2011, 1, 1, 0, 0), 320.00); // out of range
+
+    String params = "?beginDate=2010-01-01&endDate=2010-12-31&totalMonths=12";
+
+    HttpResponse<String> resp = httpGet(ApiPaths.INSIGHTS_V1_CF_SUMMARIES + params, Boolean.TRUE);
+    Assertions.assertEquals(200, resp.statusCode());
+    InsightsResponse.CashFlowSummaries cfResponse =
+        JsonUtils.fromJson(resp.body(), InsightsResponse.CashFlowSummaries.class);
+    Assertions.assertEquals(
+        List.of("2006", "2009", "2010"), // 2007 and 2008 do not have data
+        cfResponse.data().stream().map(InsightsResponse.CashFlowSummary::yearMonth).toList());
+    Assertions.assertEquals(
+        List.of(80, 40, 30),
+        cfResponse.data().stream().map(s -> s.cashFlowAmounts().expenses().intValue()).toList());
+
+    // no data in any of the years
+    resp =
+        httpGet(
+            ApiPaths.INSIGHTS_V1_CF_SUMMARIES
+                + "?beginDate=1990-01-01&endDate=1990-12-31&totalMonths=12",
+            Boolean.TRUE);
+    Assertions.assertEquals(200, resp.statusCode());
+    cfResponse = JsonUtils.fromJson(resp.body(), InsightsResponse.CashFlowSummaries.class);
+    Assertions.assertTrue(cfResponse.data().isEmpty());
+
+    // months without data are still included
+    resp =
+        httpGet(
+            ApiPaths.INSIGHTS_V1_CF_SUMMARIES
+                + "?beginDate=1990-12-01&endDate=1990-12-31&totalMonths=3",
+            Boolean.TRUE);
+    Assertions.assertEquals(200, resp.statusCode());
+    cfResponse = JsonUtils.fromJson(resp.body(), InsightsResponse.CashFlowSummaries.class);
+    Assertions.assertEquals(3, cfResponse.data().size());
+
+    resp =
+        httpGet(
+            ApiPaths.INSIGHTS_V1_CAT_SUMMARIES + params + "&categoryIds=" + cExpenseOne,
+            Boolean.TRUE);
+    Assertions.assertEquals(200, resp.statusCode());
+    InsightsResponse.CategorySummaries catResponse =
+        JsonUtils.fromJson(resp.body(), InsightsResponse.CategorySummaries.class);
+    Assertions.assertEquals(
+        List.of("2010", "2009", "2006"),
+        catResponse.data().stream().map(InsightsResponse.CategorySummary::yearMonth).toList());
+    Assertions.assertEquals(
+        List.of(30, 40, 80),
+        catResponse.data().stream()
+            .map(s -> s.categoryAmounts().getFirst().amount().intValue())
+            .toList());
+  }
+
+  @Test
+  void testInsightsIncludeLastDayOfPeriod() throws Exception {
+    insertExpense(LocalDateTime.of(2010, 12, 31, 18, 30), 10.00);
+    insertExpense(LocalDateTime.of(2011, 1, 1, 0, 0), 20.00); // next period
+
+    for (int totalMonths : List.of(1, 12)) {
+      String params = "?beginDate=2010-12-01&endDate=2010-12-31&totalMonths=" + totalMonths;
+
+      HttpResponse<String> resp = httpGet(ApiPaths.INSIGHTS_V1_CF_SUMMARIES + params, Boolean.TRUE);
+      Assertions.assertEquals(200, resp.statusCode());
+      InsightsResponse.CashFlowSummaries cfResponse =
+          JsonUtils.fromJson(resp.body(), InsightsResponse.CashFlowSummaries.class);
+      Assertions.assertEquals(
+          10, cfResponse.data().getLast().cashFlowAmounts().expenses().intValue());
+
+      resp =
+          httpGet(
+              ApiPaths.INSIGHTS_V1_CAT_SUMMARIES + params + "&categoryIds=" + cExpenseOne,
+              Boolean.TRUE);
+      Assertions.assertEquals(200, resp.statusCode());
+      InsightsResponse.CategorySummaries catResponse =
+          JsonUtils.fromJson(resp.body(), InsightsResponse.CategorySummaries.class);
+      Assertions.assertEquals(1, catResponse.data().size());
+      Assertions.assertEquals(
+          10, catResponse.data().getFirst().categoryAmounts().getFirst().amount().intValue());
+    }
+  }
+
+  private void insertExpense(LocalDateTime txnDate, double amount) throws SQLException {
+    UUID id = UUID.randomUUID();
+    testDataHelper.insertTransaction(id, txnDate, amount);
+    testDataHelper.insertTransactionItem(id, id, cExpenseOne, amount, List.of());
+  }
+
+  @Test
   void testInsightsAccountSummary() throws Exception {
     HttpResponse<String> resp = httpGet(ApiPaths.INSIGHTS_V1_ACC_SUMMARIES, Boolean.TRUE);
     Assertions.assertEquals(200, resp.statusCode());
@@ -388,6 +482,56 @@ public class InsightsHandlerTest extends IntegrationBaseTest {
                         "ACTIVE",
                         List.of())))),
         response.data());
+  }
+
+  @Test
+  void testInsightsAccountSummaryYearly() throws Exception {
+    int currentYear = LocalDate.now().getYear();
+    UUID accountId = UUID.randomUUID();
+    testDataHelper.insertAccount(accountId, "CHECKING", "TEST ACCOUNT YEARLY");
+    // december balance is the last two digits of the year, november should not be included
+    for (int year = currentYear - 8; year <= currentYear; year++) {
+      testDataHelper.insertAccountBalance(
+          UUID.randomUUID(), accountId, LocalDate.of(year, 12, 1), String.valueOf(year % 100));
+      testDataHelper.insertAccountBalance(
+          UUID.randomUUID(), accountId, LocalDate.of(year, 11, 1), "9999.00");
+    }
+
+    // current year, and a past year: five december balances followed by the current balance
+    for (int year : List.of(currentYear, currentYear - 3)) {
+      int lastDecember = Math.min(year, currentYear - 1);
+      HttpResponse<String> resp =
+          httpGet(
+              ApiPaths.INSIGHTS_V1_ACC_SUMMARIES
+                  + "?totalMonths=12&beginDate="
+                  + LocalDate.of(year, 1, 1)
+                  + "&endDate="
+                  + LocalDate.of(year, 12, 31)
+                  + "&accountIds="
+                  + accountId,
+              Boolean.TRUE);
+      Assertions.assertEquals(200, resp.statusCode());
+      List<InsightsResponse.AccountSummary> data =
+          JsonUtils.fromJson(resp.body(), InsightsResponse.AccountSummaries.class).data();
+
+      Assertions.assertEquals(6, data.size());
+      for (int i = 0; i < 5; i++) {
+        int expectedYear = lastDecember - 4 + i;
+        Assertions.assertEquals(String.valueOf(expectedYear), data.get(i).yearMonth());
+        Assertions.assertEquals(expectedYear % 100, data.get(i).netWorth().get("WORTH").intValue());
+      }
+      Assertions.assertEquals(String.valueOf(currentYear), data.getLast().yearMonth());
+      Assertions.assertEquals(
+          readCurrentBalance(accountId), data.getLast().netWorth().get("WORTH"));
+    }
+  }
+
+  private BigDecimal readCurrentBalance(UUID accountId) throws Exception {
+    HttpResponse<String> resp = httpGet(ApiPaths.ACCOUNTS_V1 + "/" + accountId, Boolean.TRUE);
+    return JsonUtils.fromJson(resp.body(), AccountResponse.class)
+        .data()
+        .getFirst()
+        .accountBalance();
   }
 
   @Test

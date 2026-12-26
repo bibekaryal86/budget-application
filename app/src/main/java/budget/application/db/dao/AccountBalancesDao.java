@@ -68,12 +68,14 @@ public class AccountBalancesDao extends BaseDao<AccountBalances> {
   }
 
   public List<InsightsResponse.AccountSummary> readAccountBalances(
-      LocalDate beginDate, LocalDate endDate, List<UUID> accountIds) throws SQLException {
+      LocalDate beginDate, LocalDate endDate, List<UUID> accountIds, boolean isYearly)
+      throws SQLException {
     log.debug(
-        "Read account balances: BeginDate=[{}], EndDate=[{}], AccountIds=[{}]",
+        "Read account balances: BeginDate=[{}], EndDate=[{}], AccountIds=[{}], IsYearly=[{}]",
         beginDate,
         endDate,
-        accountIds);
+        accountIds,
+        isYearly);
     List<Object> params = new ArrayList<>();
     params.add(beginDate);
     params.add(endDate);
@@ -81,6 +83,7 @@ public class AccountBalancesDao extends BaseDao<AccountBalances> {
     boolean hasAccountIds = !CommonUtilities.isEmpty(accountIds);
     params.add(hasAccountIds);
     params.add(hasAccountIds ? accountIds.toArray(new UUID[0]) : null);
+    params.add(isYearly);
 
     String sql =
         """
@@ -97,6 +100,7 @@ public class AccountBalancesDao extends BaseDao<AccountBalances> {
                  INNER JOIN account a on ab.account_id = a.id
              WHERE
                  ab.year_month BETWEEN ? AND ? AND (? = FALSE OR ab.account_id = ANY(?))
+                 AND (? = FALSE OR EXTRACT(MONTH FROM ab.year_month) = 12)
              ORDER BY ab.year_month ASC
         """;
 
@@ -106,7 +110,7 @@ public class AccountBalancesDao extends BaseDao<AccountBalances> {
       try (ResultSet resultSet = preparedStatement.executeQuery()) {
         while (resultSet.next()) {
           LocalDate yearMonth = resultSet.getObject("year_month", LocalDate.class);
-          String yearMonthStr = DaoUtils.getYearMonth(yearMonth);
+          String yearMonthStr = DaoUtils.getPeriodLabel(yearMonth, isYearly);
 
           AccountResponse.Account accountWithBalance =
               new AccountRowMappers.AccountRowMapperResponse().map(resultSet);
@@ -271,22 +275,23 @@ public class AccountBalancesDao extends BaseDao<AccountBalances> {
     return existsMap;
   }
 
-  public int updateAccountBalances(
-      LocalDate yearMonth, String notes, Map<UUID, BigDecimal> accountBalanceUpdates)
+  /** Adds the change to the saved balances of the given month and every later saved month. */
+  public int adjustAccountBalances(
+      LocalDate yearMonth, String notes, Map<UUID, BigDecimal> accountBalanceChanges)
       throws SQLException {
     String sql =
         """
-            WITH data(account_id, balance) AS (
+            WITH data(account_id, balance_change) AS (
               SELECT * FROM UNNEST(?::uuid[], ?::numeric[]))
               UPDATE account_balances a
-              SET account_balance = d.balance,
+              SET account_balance = a.account_balance + d.balance_change,
               notes = CASE
                         WHEN a.notes IS NULL OR a.notes = '' THEN ?
                         ELSE a.notes || ', ' || ?
                       END
               FROM data d
               WHERE a.account_id = d.account_id
-              AND a.year_month = ?
+              AND a.year_month >= ?
         """;
 
     boolean originalAutoCommit = connection.getAutoCommit();
@@ -295,12 +300,12 @@ public class AccountBalancesDao extends BaseDao<AccountBalances> {
     try {
       connection.setAutoCommit(false);
 
-      UUID[] accountIds = accountBalanceUpdates.keySet().toArray(UUID[]::new);
-      BigDecimal[] balances = accountBalanceUpdates.values().toArray(BigDecimal[]::new);
+      UUID[] accountIds = accountBalanceChanges.keySet().toArray(UUID[]::new);
+      BigDecimal[] balanceChanges = accountBalanceChanges.values().toArray(BigDecimal[]::new);
 
       try (PreparedStatement preparedStatement = connection.prepareStatement(sql)) {
         preparedStatement.setArray(1, connection.createArrayOf("uuid", accountIds));
-        preparedStatement.setArray(2, connection.createArrayOf("numeric", balances));
+        preparedStatement.setArray(2, connection.createArrayOf("numeric", balanceChanges));
         preparedStatement.setObject(3, notes);
         preparedStatement.setObject(4, notes);
         preparedStatement.setObject(5, yearMonth);

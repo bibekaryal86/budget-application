@@ -1,7 +1,18 @@
 package budget.application.service;
 
 import budget.application.IntegrationBaseTest;
+import budget.application.cache.CategoryCache;
+import budget.application.cache.CategoryTypeCache;
+import budget.application.db.dao.AccountDao;
+import budget.application.db.dao.CategoryDao;
+import budget.application.db.dao.CategoryTypeDao;
+import budget.application.db.dao.DaoFactory;
+import budget.application.db.dao.TransactionDao;
+import budget.application.db.dao.TransactionItemDao;
+import budget.application.event.TransactionEventBus;
+import budget.application.service.domain.TransactionItemService;
 import budget.application.service.domain.TransactionService;
+import io.github.bibekaryal86.shdsvc.Email;
 import io.github.bibekaryal86.shdsvc.dtos.EmailRequest;
 import java.time.LocalDateTime;
 import java.util.Collections;
@@ -11,25 +22,41 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
 import org.mockito.ArgumentMatchers;
 import org.mockito.Mockito;
-import org.mockito.junit.jupiter.MockitoExtension;
 
-@org.junit.jupiter.api.Disabled
-@ExtendWith(MockitoExtension.class)
 public class TransactionServiceTest extends IntegrationBaseTest {
 
+  private Email email;
+  private TransactionEventBus transactionEventBus;
   private TransactionService service;
 
   @BeforeEach
   void setup() {
-    service = null; // TODO
+    CategoryCache categoryCache = new CategoryCache();
+    CategoryTypeCache categoryTypeCache = new CategoryTypeCache();
+    DaoFactory<CategoryDao> categoryDaoFactory =
+        connection -> new CategoryDao(connection, categoryCache);
+    DaoFactory<CategoryTypeDao> categoryTypeDaoFactory =
+        connection -> new CategoryTypeDao(connection, categoryTypeCache);
+    email = Mockito.mock(Email.class);
+    transactionEventBus = new TransactionEventBus();
+    service =
+        new TransactionService(
+            testDataSource,
+            email,
+            TransactionDao::new,
+            new TransactionItemService(
+                testDataSource, TransactionItemDao::new, categoryDaoFactory, AccountDao::new),
+            categoryDaoFactory,
+            categoryTypeDaoFactory,
+            transactionEventBus);
   }
 
   @AfterEach
   void cleanup() throws Exception {
+    transactionEventBus.shutdown();
     testDataHelper.deleteBulkTransactions(List.of(TEST_ID));
   }
 
@@ -38,7 +65,7 @@ public class TransactionServiceTest extends IntegrationBaseTest {
     testDataHelper.insertBulkTransactions(1500, 100.00, 100.00, false, 0.0, 1, 3);
 
     service.reconcileAll();
-    Mockito.verify(testEmail, Mockito.never()).sendEmail(ArgumentMatchers.any());
+    Mockito.verify(email, Mockito.never()).sendEmail(ArgumentMatchers.any());
   }
 
   @Test
@@ -49,7 +76,7 @@ public class TransactionServiceTest extends IntegrationBaseTest {
 
     service.reconcileAll();
     ArgumentCaptor<EmailRequest> captor = ArgumentCaptor.forClass(EmailRequest.class);
-    Mockito.verify(testEmail, Mockito.times(1)).sendEmail(captor.capture());
+    Mockito.verify(email, Mockito.times(1)).sendEmail(captor.capture());
 
     EmailRequest emailRequest = captor.getValue();
     Assertions.assertTrue(emailRequest.emailContent().html().contains(txnId.toString()));
@@ -75,7 +102,7 @@ public class TransactionServiceTest extends IntegrationBaseTest {
 
     service.reconcileAll();
     ArgumentCaptor<EmailRequest> captor = ArgumentCaptor.forClass(EmailRequest.class);
-    Mockito.verify(testEmail, Mockito.times(1)).sendEmail(captor.capture());
+    Mockito.verify(email, Mockito.times(1)).sendEmail(captor.capture());
 
     EmailRequest emailRequest = captor.getValue();
     Assertions.assertTrue(emailRequest.emailContent().html().contains(txnId1.toString()));
@@ -89,6 +116,6 @@ public class TransactionServiceTest extends IntegrationBaseTest {
     testDataHelper.insertBulkTransactions(500, 200.00, 50.00, false, 1.0, 1, 1);
 
     service.reconcileAll();
-    Mockito.verify(testEmail, Mockito.times(1)).sendEmail(ArgumentMatchers.any(EmailRequest.class));
+    Mockito.verify(email, Mockito.times(1)).sendEmail(ArgumentMatchers.any(EmailRequest.class));
   }
 }

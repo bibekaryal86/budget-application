@@ -13,6 +13,7 @@ import java.math.BigDecimal;
 import java.sql.SQLException;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.YearMonth;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -158,8 +159,7 @@ public final class AccountBalanceSubscriber implements TransactionEventSubscribe
 
       // create first account balances if needed for accounts that are created new
       createFirstAccountBalances(event.transactionResponse().getFirst(), accountBalanceUpdates);
-      // check and update account balances for previous months if needed
-      updatePreviousAccountBalances(event.transactionResponse().getFirst(), accountBalanceUpdates);
+      updatePreviousAccountBalances(TransactionEvent.Type.CREATE, event.transactionResponse());
     } catch (Exception e) {
       log.error(
           "Error updating account balance for transaction create: TransactionEvent=[{}]", event, e);
@@ -170,7 +170,6 @@ public final class AccountBalanceSubscriber implements TransactionEventSubscribe
     try {
       Map<UUID, BigDecimal> accountBalanceUpdates = new HashMap<>();
 
-      // update account balance from before update transaction
       List<TransactionItemResponse.TransactionItem> transactionItems =
           event.transactionResponseBeforeUpdate().stream()
               .map(TransactionResponse.Transaction::items)
@@ -182,10 +181,6 @@ public final class AccountBalanceSubscriber implements TransactionEventSubscribe
           transactionItems,
           accountBalanceUpdates);
 
-      updatePreviousAccountBalances(
-          event.transactionResponseBeforeUpdate().getFirst(), accountBalanceUpdates);
-
-      // update account balance from after update transaction
       transactionItems =
           event.transactionResponse().stream()
               .map(TransactionResponse.Transaction::items)
@@ -199,7 +194,9 @@ public final class AccountBalanceSubscriber implements TransactionEventSubscribe
 
       accountService.updateAccountBalances(event.mdcRequestId(), accountBalanceUpdates);
 
-      updatePreviousAccountBalances(event.transactionResponse().getFirst(), accountBalanceUpdates);
+      updatePreviousAccountBalances(
+          TransactionEvent.Type.DELETE, event.transactionResponseBeforeUpdate());
+      updatePreviousAccountBalances(TransactionEvent.Type.CREATE, event.transactionResponse());
     } catch (Exception e) {
       log.error(
           "Error updating account balance for transaction update: TransactionEvent=[{}]", event, e);
@@ -221,7 +218,7 @@ public final class AccountBalanceSubscriber implements TransactionEventSubscribe
       accountService.updateAccountBalances(event.mdcRequestId(), accountBalanceUpdates);
 
       updatePreviousAccountBalances(
-          event.transactionResponseBeforeUpdate().getFirst(), accountBalanceUpdates);
+          TransactionEvent.Type.DELETE, event.transactionResponseBeforeUpdate());
     } catch (Exception e) {
       log.error(
           "Error updating account balance for transaction delete: TransactionEvent=[{}]", event, e);
@@ -229,13 +226,20 @@ public final class AccountBalanceSubscriber implements TransactionEventSubscribe
   }
 
   private void updatePreviousAccountBalances(
-      TransactionResponse.Transaction transaction, Map<UUID, BigDecimal> accountBalanceUpdates) {
+      TransactionEvent.Type eventType, List<TransactionResponse.Transaction> transactions) {
+    for (TransactionResponse.Transaction transaction : transactions) {
+      updatePreviousAccountBalances(eventType, transaction);
+    }
+  }
+
+  private void updatePreviousAccountBalances(
+      TransactionEvent.Type eventType, TransactionResponse.Transaction transaction) {
     try {
       boolean isCurrentMonthEvent = isCurrentMonthTransactionEvent(transaction.txnDate());
       log.debug(
-          "Update previous account balances: Transaction=[{}], AccountBalanceUpdates={}, IsCurrentMonthEvent={}",
+          "Update previous account balances: EventType=[{}], Transaction=[{}], IsCurrentMonthEvent=[{}]",
+          eventType,
           transaction,
-          accountBalanceUpdates,
           isCurrentMonthEvent);
 
       if (isCurrentMonthEvent) {
@@ -243,11 +247,31 @@ public final class AccountBalanceSubscriber implements TransactionEventSubscribe
       }
 
       LocalDate yearMonth = transaction.txnDate().toLocalDate().withDayOfMonth(1);
-      accountBalancesService.updateAccountBalances(
-          yearMonth, transaction.id().toString(), accountBalanceUpdates);
+      accountBalancesService.adjustAccountBalances(
+          yearMonth,
+          transaction.id().toString(),
+          calculateAccountBalanceChanges(eventType, transaction.items()));
     } catch (Exception e) {
       log.error("Error updated previous account balances: Transaction=[{}],", transaction, e);
     }
+  }
+
+  private Map<UUID, BigDecimal> calculateAccountBalanceChanges(
+      TransactionEvent.Type eventType,
+      List<TransactionItemResponse.TransactionItem> transactionItems) {
+    Map<UUID, BigDecimal> accountBalanceChanges = new HashMap<>();
+    for (TransactionItemResponse.TransactionItem transactionItem : transactionItems) {
+      AccountResponse.Account account = transactionItem.account();
+      BigDecimal balanceChange =
+          calculateNewAccountBalance(
+              eventType,
+              transactionItem.category(),
+              getPositiveNegativeAccountType(account.accountType()),
+              BigDecimal.ZERO,
+              transactionItem.amount());
+      accountBalanceChanges.merge(account.id(), balanceChange, BigDecimal::add);
+    }
+    return accountBalanceChanges;
   }
 
   private void createFirstAccountBalances(
@@ -280,6 +304,6 @@ public final class AccountBalanceSubscriber implements TransactionEventSubscribe
   }
 
   private boolean isCurrentMonthTransactionEvent(LocalDateTime date) {
-    return date.getMonthValue() == LocalDate.now().getMonthValue();
+    return YearMonth.from(date).equals(YearMonth.now());
   }
 }

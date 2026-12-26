@@ -1,5 +1,6 @@
 package budget.application.service.domain;
 
+import budget.application.common.Constants;
 import budget.application.db.dao.AccountBalancesDao;
 import budget.application.db.dao.AccountDao;
 import budget.application.db.dao.DaoFactory;
@@ -76,8 +77,18 @@ public class AccountBalancesService {
   public InsightsResponse.AccountSummaries readAccountBalances(
       RequestParams.AccountSummaryParams requestParams) throws SQLException {
     log.debug("Read Account Balances: RequestParams=[{}]", requestParams);
-    LocalDate beginDate = requestParams.beginDate().minusMonths(requestParams.totalMonths());
-    LocalDate endDate = requestParams.endDate();
+    boolean isYearly = DaoUtils.isYearly(requestParams.totalMonths());
+    LocalDate beginDate;
+    LocalDate endDate;
+    if (isYearly) {
+      // last completed years up to the selected year, the current year uses the current balance
+      int endYear = Math.min(requestParams.endDate().getYear(), LocalDate.now().getYear() - 1);
+      beginDate = LocalDate.of(endYear - Constants.INSIGHTS_YEARLY_TOTAL_YEARS + 1, 1, 1);
+      endDate = LocalDate.of(endYear, 12, 31);
+    } else {
+      beginDate = requestParams.beginDate().minusMonths(requestParams.totalMonths());
+      endDate = requestParams.endDate();
+    }
     List<UUID> accountIds = requestParams.accountIds();
 
     List<InsightsResponse.AccountSummary> accountBalanceSummaries =
@@ -93,10 +104,12 @@ public class AccountBalancesService {
                   accounts, Map.of(), ResponseMetadata.emptyResponseMetadata());
           InsightsResponse.AccountSummary currentMonth =
               new InsightsResponse.AccountSummary(
-                  DaoUtils.getYearMonth(LocalDate.now()), Map.of(), accountResponse.data());
+                  DaoUtils.getPeriodLabel(LocalDate.now(), isYearly),
+                  Map.of(),
+                  accountResponse.data());
 
           List<InsightsResponse.AccountSummary> accountSummaries =
-              accountBalancesDao.readAccountBalances(beginDate, endDate, accountIds);
+              accountBalancesDao.readAccountBalances(beginDate, endDate, accountIds, isYearly);
 
           // Replace the DAO's current month data with the current account data.
           // If the DAO did not return the current month, add it to the end.
@@ -130,20 +143,20 @@ public class AccountBalancesService {
     });
   }
 
-  public void updateAccountBalances(
-      LocalDate yearMonth, String notes, Map<UUID, BigDecimal> accountBalanceUpdates)
+  public void adjustAccountBalances(
+      LocalDate yearMonth, String notes, Map<UUID, BigDecimal> accountBalanceChanges)
       throws SQLException {
     log.debug(
-        "Update Account Balances: YearMonth=[{}], Notes=[{}], AccountBalanceUpdates={}",
+        "Adjust Account Balances: YearMonth=[{}], Notes=[{}], AccountBalanceChanges={}",
         yearMonth,
         notes,
-        accountBalanceUpdates);
+        accountBalanceChanges);
     transactionManager.executeVoid(transactionContext -> {
       AccountBalancesDao accountBalancesDao =
           accountBalancesDaoFactory.create(transactionContext.connection());
       int rowsUpdated =
-          accountBalancesDao.updateAccountBalances(yearMonth, notes, accountBalanceUpdates);
-      log.debug("Updated [{}] Account Balances", rowsUpdated);
+          accountBalancesDao.adjustAccountBalances(yearMonth, notes, accountBalanceChanges);
+      log.debug("Adjusted [{}] Account Balances", rowsUpdated);
     });
   }
 
