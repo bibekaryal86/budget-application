@@ -159,8 +159,7 @@ public final class AccountBalanceSubscriber implements TransactionEventSubscribe
 
       // create first account balances if needed for accounts that are created new
       createFirstAccountBalances(event.transactionResponse().getFirst(), accountBalanceUpdates);
-      // check and update account balances for previous months if needed
-      updatePreviousAccountBalances(event.transactionResponse().getFirst(), accountBalanceUpdates);
+      updatePreviousAccountBalances(TransactionEvent.Type.CREATE, event.transactionResponse());
     } catch (Exception e) {
       log.error(
           "Error updating account balance for transaction create: TransactionEvent=[{}]", event, e);
@@ -171,7 +170,6 @@ public final class AccountBalanceSubscriber implements TransactionEventSubscribe
     try {
       Map<UUID, BigDecimal> accountBalanceUpdates = new HashMap<>();
 
-      // update account balance from before update transaction
       List<TransactionItemResponse.TransactionItem> transactionItems =
           event.transactionResponseBeforeUpdate().stream()
               .map(TransactionResponse.Transaction::items)
